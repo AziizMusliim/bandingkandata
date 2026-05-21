@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Komparasi & Pengecekan Data - Lacak Perbaikan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+
+        .table-container {
+            max-height: 60vh;
+            overflow-y: auto;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+
+        .tab-active {
+            border-bottom-width: 2px;
+            border-color: #2563eb;
+            color: #2563eb;
+            font-weight: 600;
+        }
+
+        .tab-inactive {
+            color: #6b7280;
+            border-bottom-width: 2px;
+            border-color: transparent;
+        }
+
+        .tab-inactive:hover {
+            color: #374151;
+            border-color: #d1d5db;
+        }
+    </style>
+</head>
+
+<body class="p-6 md:p-10">
+
+    <div class="max-w-7xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden">
+
+        <!-- Header -->
+        <div class="bg-indigo-600 text-white p-6">
+            <h1 class="text-2xl font-bold">Pelacakan Perbaikan Data</h1>
+            <p class="text-indigo-100 mt-1">Lacak data "Dikembalikan" Anda yang kini sudah diperbaiki dan berstatus
+                "Verifikasi Perangkat Daerah" di sistem terbaru.</p>
+        </div>
+
+        <div class="p-6 space-y-6">
+
+            <!-- Input Section (Two Files) -->
+            <div class="bg-gray-50 p-6 rounded-lg border border-gray-200 grid grid-cols-1 md:grid-cols-2 gap-6">
+
+                <!-- File 1: Data Lama -->
+                <div class="space-y-2">
+                    <h2 class="text-md font-semibold text-gray-800 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z">
+                            </path>
+                        </svg>
+                        Data Lama (Dikembalikan)
+                    </h2>
+                    <p class="text-xs text-gray-500">File CSV atau Excel (.xlsx) berisi daftar ID/Lembaga yang
+                        sebelumnya berstatus "Dikembalikan".</p>
+                    <input type="file" id="fileLama" accept=".csv, .xlsx, .xls"
+                        class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 border border-gray-300 rounded-md cursor-pointer bg-white focus:outline-none" />
+                </div>
+
+                <!-- File 2: Data Baru Sistem -->
+                <div class="space-y-2">
+                    <h2 class="text-md font-semibold text-gray-800 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                        </svg>
+                        Data Baru (Dari Sistem)
+                    </h2>
+                    <p class="text-xs text-gray-500">File CSV atau Excel (.xlsx) terbaru dari sistem untuk mengecek
+                        status perbaikan terkini.</p>
+                    <input type="file" id="fileBaru" accept=".csv, .xlsx, .xls"
+                        class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 border border-gray-300 rounded-md cursor-pointer bg-white focus:outline-none" />
+                </div>
+            </div>
+
+            <!-- Mapping Section (Appears after files are loaded) -->
+            <div id="mappingSection" class="hidden bg-indigo-50 p-6 rounded-lg border border-indigo-200">
+                <h2 class="text-lg font-semibold text-indigo-900 mb-4">Pilih Kolom Kunci untuk Mencocokkan Data</h2>
+                <p class="text-sm text-indigo-700 mb-4">Pilih kolom (seperti ID, NIK, atau No Pendaftaran) yang ada di
+                    kedua file untuk mengetahui data mana yang sama.</p>
+
+                <div class="flex flex-col md:flex-row gap-6 items-end">
+                    <div class="w-full">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Kolom Kunci di Data Lama</label>
+                        <select id="keyLama"
+                            class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md border"></select>
+                    </div>
+                    <div class="w-full flex justify-center items-center h-10 md:w-auto">
+                        <svg class="w-6 h-6 text-indigo-400 transform rotate-90 md:rotate-0" fill="none"
+                            stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path>
+                        </svg>
+                    </div>
+                    <div class="w-full">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Kolom Kunci di Data Baru</label>
+                        <select id="keyBaru"
+                            class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md border"></select>
+                    </div>
+                    <div class="w-full md:w-64">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Status Target (Data Baru)</label>
+                        <input type="text" id="targetStatus" value="Verifikasi Perangkat Daerah"
+                            class="mt-1 block w-full pl-3 pr-3 py-2 text-base border-gray-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md border"
+                            placeholder="Cari status..." />
+                    </div>
+                    <button onclick="compareData()"
+                        class="w-full md:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-6 rounded-md transition duration-150 ease-in-out flex-shrink-0">
+                        Mulai Komparasi
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex justify-between items-center px-2">
+                <button onclick="validateFiles()" id="btnAnalyze"
+                    class="w-full md:w-auto bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-8 rounded-md transition duration-150 ease-in-out">
+                    Analisis Kolom File
+                </button>
+                <button onclick="loadSampleData()"
+                    class="text-sm text-indigo-600 hover:text-indigo-800 underline focus:outline-none">
+                    Gunakan Data Dummy
+                </button>
+            </div>
+
+            <!-- Stats Section -->
+            <div id="statsSection" class="hidden grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="bg-white p-4 rounded-lg border border-gray-200 shadow-sm">
+                    <p class="text-xs text-gray-500 font-medium uppercase tracking-wide">Total Data Baru</p>
+                    <p id="statTotalBaru" class="text-2xl font-bold text-gray-800 mt-1">0</p>
+                </div>
+                <div class="bg-indigo-50 p-4 rounded-lg border border-indigo-200 shadow-sm">
+                    <p class="text-xs text-indigo-600 font-medium uppercase tracking-wide">Total Sesuai Status</p>
+                    <p id="statTotalTarget" class="text-2xl font-bold text-indigo-700 mt-1">0</p>
+                </div>
+                <div class="bg-green-50 p-4 rounded-lg border border-green-200 shadow-sm">
+                    <p class="text-xs text-green-600 font-medium uppercase tracking-wide">Sudah Diperbaiki</p>
+                    <p id="statSudahDiperbaiki" class="text-2xl font-bold text-green-700 mt-1">0</p>
+                </div>
+                <div class="bg-amber-50 p-4 rounded-lg border border-amber-200 shadow-sm">
+                    <p class="text-xs text-amber-600 font-medium uppercase tracking-wide">Pendaftar Baru</p>
+                    <p id="statDataBaruStatus" class="text-2xl font-bold text-amber-700 mt-1">0</p>
+                </div>
+            </div>
+
+            <!-- Results Section with Tabs -->
+            <div id="resultsSection" class="hidden">
+                <div class="flex justify-between items-center mb-4 border-b border-gray-200 pb-2">
+                    <nav class="-mb-px flex space-x-8" aria-label="Tabs">
+                        <button onclick="switchTab('all')" id="tab-all"
+                            class="tab-active whitespace-nowrap py-2 px-1 text-sm font-medium">
+                            Semua Data Target (<span id="count-all">0</span>)
+                        </button>
+                        <button onclick="switchTab('fixed')" id="tab-fixed"
+                            class="tab-inactive whitespace-nowrap py-2 px-1 text-sm font-medium">
+                            Sudah Diperbaiki (<span id="count-fixed">0</span>)
+                        </button>
+                        <button onclick="switchTab('new')" id="tab-new"
+                            class="tab-inactive whitespace-nowrap py-2 px-1 text-sm font-medium">
+                            Pendaftar Baru (<span id="count-new">0</span>)
+                        </button>
+                    </nav>
+
+                    <button onclick="downloadData()"
+                        class="bg-green-600 hover:bg-green-700 text-white font-medium py-1.5 px-4 rounded-md text-sm transition flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4-4m0 0l-4-4m4 4V4"></path>
+                        </svg>
+                        Export Excel
+                    </button>
+                </div>
+
+                <div class="border border-gray-200 rounded-lg overflow-hidden bg-white">
+                    <div class="p-3 bg-gray-50 border-b border-gray-200 flex items-center gap-2 text-sm text-gray-600"
+                        id="tableDescription">
+                        Menampilkan semua data dari sistem baru dengan status yang dicari.
+                    </div>
+                    <div class="table-container">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-100 sticky top-0 z-10" id="tableHeader"></thead>
+                            <tbody class="bg-white divide-y divide-gray-200" id="tableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Loading Indicator -->
+            <div id="loadingIndicator" class="hidden py-12 text-center">
+                <div
+                    class="inline-block animate-spin rounded-full h-8 w-8 border-4 border-gray-200 border-t-indigo-600">
+                </div>
+                <p class="mt-2 text-sm text-gray-500" id="loadingText">Membaca file...</p>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // Global State
+        let rawDataLama = [];
+        let rawDataBaru = [];
+        let headersLama = [];
+        let headersBaru = [];
+
+        let processedResults = {
+            allTarget: [],
+            fixedCases: [], // In Baru AND in Lama (Sudah Diperbaiki)
+            newCases: [] // In Baru, not in Lama (Pendaftar Murni Baru)
+        };
+        let currentTab = 'all';
+        let displayHeaders = [];
+
+        // Universal File Reader (Supports CSV & Excel)
+        async function readSpreadsheetFile(file, isPreview = false) {
+            return new Promise((resolve, reject) => {
+                const fileName = file.name.toLowerCase();
+
+                if (fileName.endsWith('.csv')) {
+                    Papa.parse(file, {
+                        header: true,
+                        skipEmptyLines: true,
+                        preview: isPreview ? 5 : 0,
+                        complete: function (results) {
+                            resolve({
+                                headers: results.meta.fields,
+                                data: results.data
+                            });
+                        },
+                        error: function (err) { reject(new Error(err.message)); }
+                    });
+                } else if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls')) {
+                    const reader = new FileReader();
+                    reader.onload = function (e) {
+                        try {
+                            const data = new Uint8Array(e.target.result);
+                            const workbook = XLSX.read(data, { type: 'array' });
+                            const firstSheetName = workbook.SheetNames[0];
+                            const worksheet = workbook.Sheets[firstSheetName];
+
+                            // Get raw JSON
+                            const json = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+                            if (json.length === 0) resolve({ headers: [], data: [] });
+
+                            const headers = Object.keys(json[0]);
+                            const resultData = isPreview ? json.slice(0, 5) : json;
+
+                            resolve({ headers: headers, data: resultData });
+                        } catch (err) {
+                            reject(new Error("Gagal membaca file Excel. Pastikan format valid."));
+                        }
+                    };
+                    reader.onerror = () => reject(new Error("Gagal membaca file."));
+                    reader.readAsArrayBuffer(file);
+                } else {
+                    reject(new Error("Format file tidak didukung. Harap gunakan .csv, .xlsx, atau .xls"));
+                }
+            });
+        }
+
+        // 1. Read files and extract headers for mapping
+        async function validateFiles() {
+            const fileLama = document.getElementById('fileLama').files[0];
+            const fileBaru = document.getElementById('fileBaru').files[0];
+
+            if (!fileLama || !fileBaru) {
+                showMessage("Mohon upload KEDUA file (Data Lama & Data Baru) terlebih dahulu.", "error");
+                return;
+            }
+
+            showLoading(true, "Membaca kolom file...");
+            document.getElementById('btnAnalyze').classList.add('hidden');
+
+            try {
+                const resLama = await readSpreadsheetFile(fileLama, true);
+                headersLama = resLama.headers;
+
+                const resBaru = await readSpreadsheetFile(fileBaru, true);
+                headersBaru = resBaru.headers;
+
+                setupMapping(headersLama, headersBaru);
+                showLoading(false);
+            } catch (error) {
+                showMessage("Error: " + error.message, "error");
+                showLoading(false);
+                document.getElementById('btnAnalyze').classList.remove('hidden');
+            }
+        }
+
+        // 2. Setup dropdowns for user to pick the Key
+        function setupMapping(hLama, hBaru) {
+            const selectLama = document.getElementById('keyLama');
+            const selectBaru = document.getElementById('keyBaru');
+
+            selectLama.innerHTML = hLama.map(h => `<option value="${h}">${h}</option>`).join('');
+            selectBaru.innerHTML = hBaru.map(h => `<option value="${h}">${h}</option>`).join('');
+
+            // Try to auto-select common keys like ID, NIK, No
+            const guessKey = (headers) => {
+                const lower = headers.map(h => h.toLowerCase());
+                const index = lower.findIndex(h => h === 'id' || h.includes('nik') || h.includes('nomor') || h.includes('pendaftaran'));
+                return index !== -1 ? headers[index] : headers[0];
+            };
+
+            selectLama.value = guessKey(headersLama);
+            selectBaru.value = guessKey(headersBaru);
+
+            document.getElementById('mappingSection').classList.remove('hidden');
+        }
+
+        // 3. Perform the actual data comparison
+        async function compareData() {
+            const keyLama = document.getElementById('keyLama').value;
+            const keyBaru = document.getElementById('keyBaru').value;
+            const targetStatus = document.getElementById('targetStatus').value || 'Verifikasi Perangkat Daerah';
+
+            const fileLama = document.getElementById('fileLama').files[0];
+            const fileBaru = document.getElementById('fileBaru').files[0];
+
+            if (!keyLama || !keyBaru) {
+                showMessage("Pilih kolom kunci untuk kedua file.", "error"); return;
+            }
+
+            showLoading(true, `Mencari status: ${targetStatus}...`);
+            document.getElementById('mappingSection').classList.add('hidden');
+            hideResults();
+
+            try {
+                // Read full Data Lama
+                const resLama = await readSpreadsheetFile(fileLama, false);
+                rawDataLama = resLama.data;
+                const lamaKeys = new Set(rawDataLama.map(row => String(row[keyLama]).trim().toLowerCase()));
+
+                // Read full Data Baru
+                const resBaru = await readSpreadsheetFile(fileBaru, false);
+                rawDataBaru = resBaru.data;
+                displayHeaders = resBaru.headers;
+
+                processComparison(lamaKeys, keyBaru, targetStatus);
+            } catch (error) {
+                showMessage("Error saat komparasi: " + error.message, "error");
+                showLoading(false);
+                document.getElementById('mappingSection').classList.remove('hidden');
+            }
+        }
+
+        function processComparison(lamaKeysSet, keyBaru, targetStatus) {
+            processedResults = { allTarget: [], newCases: [], fixedCases: [] };
+
+            // Find status column in new data
+            let statusColumn = findStatusColumn(displayHeaders);
+            const statusValueToCompare = targetStatus.toLowerCase().trim();
+
+            rawDataBaru.forEach(row => {
+                let hasTargetStatus = false;
+
+                // Check if status matches target
+                if (statusColumn) {
+                    const statusValue = String(row[statusColumn] || '').toLowerCase().trim();
+                    if (statusValue.includes(statusValueToCompare)) hasTargetStatus = true;
+                } else {
+                    for (const key in row) {
+                        const val = String(row[key] || '').toLowerCase().trim();
+                        if (val.includes(statusValueToCompare)) {
+                            hasTargetStatus = true; break;
+                        }
+                    }
+                }
+
+                if (hasTargetStatus) {
+                    const keyValue = String(row[keyBaru]).trim().toLowerCase();
+                    const processedRow = { ...row };
+
+                    if (lamaKeysSet.has(keyValue)) {
+                        // Data exists in OLD file (Previously Returned) -> Fixed Case
+                        processedRow['_Tipe_Kasus'] = 'Sudah Diperbaiki (Dari Dikembalikan)';
+                        processedResults.fixedCases.push(processedRow);
+                    } else {
+                        // Data NOT in OLD file -> Purely New Case
+                        processedRow['_Tipe_Kasus'] = 'Pendaftar Baru';
+                        processedResults.newCases.push(processedRow);
+                    }
+                    processedResults.allTarget.push(processedRow);
+                }
+            });
+
+            // Add the flag column to headers if not exists for display
+            if (!displayHeaders.includes('_Tipe_Kasus')) {
+                displayHeaders.unshift('_Tipe_Kasus');
+            }
+
+            updateDashboard();
+            switchTab('all');
+            showLoading(false);
+            showResults();
+            showMessage(`Selesai! Ditemukan ${processedResults.allTarget.length} data dengan status tersebut.`, "success");
+        }
+
+        function updateDashboard() {
+            document.getElementById('statTotalBaru').textContent = rawDataBaru.length.toLocaleString('id-ID');
+            document.getElementById('statTotalTarget').textContent = processedResults.allTarget.length.toLocaleString('id-ID');
+            document.getElementById('statSudahDiperbaiki').textContent = processedResults.fixedCases.length.toLocaleString('id-ID');
+            document.getElementById('statDataBaruStatus').textContent = processedResults.newCases.length.toLocaleString('id-ID');
+
+            document.getElementById('count-all').textContent = processedResults.allTarget.length;
+            document.getElementById('count-fixed').textContent = processedResults.fixedCases.length;
+            document.getElementById('count-new').textContent = processedResults.newCases.length;
+        }
+
+        function switchTab(tabId) {
+            currentTab = tabId;
+
+            // Reset tabs
+            ['all', 'fixed', 'new'].forEach(id => {
+                const el = document.getElementById(`tab-${id}`);
+                el.className = id === tabId ? 'tab-active whitespace-nowrap py-2 px-1 text-sm font-medium' : 'tab-inactive whitespace-nowrap py-2 px-1 text-sm font-medium';
+            });
+
+            let dataToRender = [];
+            let desc = "";
+            const targetStatus = document.getElementById('targetStatus') ? document.getElementById('targetStatus').value : 'Verifikasi Perangkat Daerah';
+
+            if (tabId === 'all') {
+                dataToRender = processedResults.allTarget;
+                desc = `Menampilkan semua data dari sistem baru yang berstatus <strong>"${targetStatus}"</strong>.`;
+            } else if (tabId === 'fixed') {
+                dataToRender = processedResults.fixedCases;
+                desc = `Menampilkan data berstatus "${targetStatus}" yang <strong>SUDAH ADA</strong> di file Data Lama Anda. Ini berarti data tersebut <strong>Telah Diperbaiki</strong> dari status sebelumnya.`;
+            } else if (tabId === 'new') {
+                dataToRender = processedResults.newCases;
+                desc = `Menampilkan data berstatus "${targetStatus}" yang <strong>BELUM ADA</strong> di file Data Lama Anda. Ini adalah data pendaftar baru.`;
+            }
+
+            document.getElementById('tableDescription').innerHTML = desc;
+            renderTable(dataToRender, displayHeaders);
+        }
+
+        function renderTable(data, headers) {
+            const thead = document.getElementById('tableHeader');
+            const tbody = document.getElementById('tableBody');
+            thead.innerHTML = ''; tbody.innerHTML = '';
+
+            if (data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="${headers.length + 1}" class="px-6 py-12 text-center text-gray-500">Tidak ada data untuk kategori ini.</td></tr>`;
+                return;
+            }
+
+            // Headers
+            const trHead = document.createElement('tr');
+            trHead.innerHTML = `<th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-12">No</th>`;
+            headers.forEach(h => {
+                trHead.innerHTML += `<th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">${h.replace(/_/g, ' ')}</th>`;
+            });
+            thead.appendChild(trHead);
+
+            // Rows
+            // Optimize rendering for large datasets (max 500 rows for display)
+            const displayLimit = Math.min(data.length, 500);
+
+            for (let i = 0; i < displayLimit; i++) {
+                const row = data[i];
+                const tr = document.createElement('tr');
+                tr.className = i % 2 === 0 ? 'bg-white hover:bg-gray-50' : 'bg-gray-50 hover:bg-gray-100';
+
+                let rowHtml = `<td class="px-4 py-3 whitespace-nowrap text-sm text-gray-500">${i + 1}</td>`;
+
+                headers.forEach(h => {
+                    let cellVal = row[h] || '-';
+                    if (h === '_Tipe_Kasus') {
+                        const isFixed = cellVal.includes('Diperbaiki');
+                        const color = isFixed ? 'bg-green-100 text-green-800 border-green-200' : 'bg-amber-100 text-amber-800 border-amber-200';
+                        rowHtml += `<td class="px-4 py-3 whitespace-nowrap"><span class="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-md border ${color}">${cellVal}</span></td>`;
+                    } else if (h.toLowerCase().includes('status')) {
+                        rowHtml += `<td class="px-4 py-3 whitespace-nowrap"><span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-indigo-100 text-indigo-800">${cellVal}</span></td>`;
+                    } else {
+                        rowHtml += `<td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700 max-w-[200px] truncate" title="${cellVal}">${cellVal}</td>`;
+                    }
+                });
+                tr.innerHTML = rowHtml;
+                tbody.appendChild(tr);
+            }
+
+            if (data.length > displayLimit) {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td colspan="${headers.length + 1}" class="px-6 py-4 text-center text-sm text-indigo-600 italic bg-indigo-50">Menampilkan 500 baris pertama dari ${data.length} total baris. Gunakan fitur Export untuk melihat seluruh data.</td>`;
+                tbody.appendChild(tr);
+            }
+        }
+
+        function findStatusColumn(headers) {
+            const possibleNames = ['status', 'keterangan', 'state'];
+            return headers.find(h => possibleNames.includes(h.toLowerCase().trim())) || null;
+        }
+
+        function downloadData() {
+            let dataToExport = currentTab === 'all' ? processedResults.allTarget :
+                (currentTab === 'fixed' ? processedResults.fixedCases : processedResults.newCases);
+
+            if (dataToExport.length === 0) {
+                showMessage("Tidak ada data untuk dieksport.", "error"); return;
+            }
+
+            // Create a new workbook and add the data
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.json_to_sheet(dataToExport);
+
+            XLSX.utils.book_append_sheet(wb, ws, "Hasil Komparasi");
+
+            // Generate Excel file and trigger download
+            const fileName = `Lacak_Perbaikan_${currentTab}_${new Date().toISOString().split('T')[0]}.xlsx`;
+            XLSX.writeFile(wb, fileName);
+        }
+
+        function showLoading(show, text = "Memproses...") {
+            const ind = document.getElementById('loadingIndicator');
+            document.getElementById('loadingText').textContent = text;
+            show ? ind.classList.remove('hidden') : ind.classList.add('hidden');
+        }
+
+        function showResults() {
+            document.getElementById('statsSection').classList.remove('hidden');
+            document.getElementById('resultsSection').classList.remove('hidden');
+            document.getElementById('btnAnalyze').classList.remove('hidden');
+            document.getElementById('btnAnalyze').textContent = "Mulai Ulang Komparasi";
+            document.getElementById('btnAnalyze').onclick = () => window.location.reload();
+        }
+
+        function hideResults() {
+            document.getElementById('statsSection').classList.add('hidden');
+            document.getElementById('resultsSection').classList.add('hidden');
+        }
+
+        function showMessage(msg, type) {
+            const existing = document.getElementById('customAlert');
+            if (existing) existing.remove();
+            const div = document.createElement('div');
+            div.id = 'customAlert';
+            div.className = `fixed top-4 right-4 px-4 py-3 rounded shadow-lg z-50 flex items-center ${type === 'error' ? 'bg-red-500 text-white' : 'bg-green-500 text-white'}`;
+            div.innerHTML = `<span class="mr-4">${msg}</span><button onclick="this.parentElement.remove()">&times;</button>`;
+            document.body.appendChild(div);
+            setTimeout(() => div.remove(), 5000);
+        }
+
+        // Dummy Data Generator for Demo
+        function loadSampleData() {
+            // Generate Data Lama (Old processed data - mostly returned)
+            const dataLama = [];
+            for (let i = 1; i <= 100; i++) {
+                dataLama.push({ "ID_Registrasi": `REG-${1000 + i}`, "Nama": `Lembaga ${i}`, "Status_Terakhir": "Dikembalikan" });
+            }
+
+            // Generate Data Baru (System export)
+            const dataBaru = [];
+
+            // 1. Existing cases that are FIXED (Now Verifikasi PD)
+            for (let i = 1; i <= 45; i++) {
+                dataBaru.push({ "ID_Sistem": `REG-${1000 + i}`, "Nama_Pendaftar": `Lembaga ${i}`, "Status_Saat_Ini": "Verifikasi Perangkat Daerah", "Catatan": "Dokumen sudah diperbaiki" });
+            }
+
+            // 2. Existing cases that are still returned or unhandled
+            for (let i = 46; i <= 60; i++) {
+                dataBaru.push({ "ID_Sistem": `REG-${1000 + i}`, "Nama_Pendaftar": `Lembaga ${i}`, "Status_Saat_Ini": "Dikembalikan", "Catatan": "Masih buram" });
+            }
+
+            // 3. PURELY NEW CASES that are at Verifikasi PD stage
+            for (let i = 200; i <= 220; i++) {
+                dataBaru.push({ "ID_Sistem": `REG-${1000 + i}`, "Nama_Pendaftar": `Lembaga Baru ${i}`, "Status_Saat_Ini": "Verifikasi Perangkat Daerah", "Catatan": "Pendaftaran Baru" });
+            }
+
+            // Simulate file parsing logic by setting variables directly
+            headersLama = ["ID_Registrasi", "Nama", "Status_Terakhir"];
+            headersBaru = ["ID_Sistem", "Nama_Pendaftar", "Status_Saat_Ini", "Catatan"];
+
+            // Create Blob URLs to simulate uploaded files so PapaParse works
+            const blobLama = new Blob([Papa.unparse(dataLama)], { type: 'text/csv' });
+            const blobBaru = new Blob([Papa.unparse(dataBaru)], { type: 'text/csv' });
+
+            // We use a small trick to mock the file input for the demo
+            Object.defineProperty(document.getElementById('fileLama'), 'files', { value: [new File([blobLama], "data_dikembalikan_lama.csv")] });
+            Object.defineProperty(document.getElementById('fileBaru'), 'files', { value: [new File([blobBaru], "data_sistem_baru.csv")] });
+
+            document.getElementById('btnAnalyze').classList.add('hidden');
+            setupMapping(headersLama, headersBaru);
+
+            // Auto select for dummy data
+            document.getElementById('keyLama').value = "ID_Registrasi";
+            document.getElementById('keyBaru').value = "ID_Sistem";
+            document.getElementById('targetStatus').value = "Verifikasi Perangkat Daerah"; // Default target
+
+            showMessage("Data dummy berhasil dimuat. Silakan klik 'Mulai Komparasi'.", "success");
+        }
+    </script>
+</body>
+
+</html>
